@@ -1,0 +1,92 @@
+{
+  "plugins": {
+    "conform.nvim": {
+      "rev": "016802de402556da54c36bd7359b441266b01cdd",
+      "src": "https://github.com/stevearc/conform.nvim"
+    },
+    "emmet-vim": {
+      "rev": "92ef2f74f4093edc99db5e9e4cf7e40116a85bd6",
+      "src": "https://github.com/mattn/emmet-vim"
+    },
+    "fzf": {
+      "rev": "4ed1e6e8ce1d92845c2639cd7a6c7d8246f46238",
+      "src": "https://github.com/junegunn/fzf"
+    },
+    "fzf.vim": {
+      "rev": "fe5f1fd45418c1a4d905f44a59357008058cc789",
+      "src": "https://github.com/junegunn/fzf.vim"
+    },
+    "goyo.vim": {
+      "rev": "9c72fdf2d202914318581f9f0dd09fd102f8504d",
+      "src": "https://github.com/junegunn/goyo.vim"
+    },
+    "limelight.vim": {
+      "rev": "617064e84e896f6f36b5e559f8e6486d632f68ed",
+      "src": "https://github.com/junegunn/limelight.vim"
+    },
+    "nvim-lspconfig": {
+      "rev": "588dd9e8b239e67d5bbf91eaeb112d6d77c74ace",
+      "src": "https://github.com/neovim/nvim-lspconfig"
+    },
+    "rainbow": {
+      "rev": "76ca1a20aa42edb5c65c19029968aad4625790dc",
+      "src": "https://github.com/luochen1990/rainbow"
+    },
+    "vim-code-dark": {
+      "rev": "4624dc223bf574aa9a731c2383c579847303c380",
+      "src": "https://github.com/tomasiser/vim-code-dark"
+    },
+    "vim-easymotion": {
+      "rev": "b3cfab2a6302b3b39f53d9fd2cd997e1127d7878",
+      "src": "https://github.com/easymotion/vim-easymotion"
+    },
+    "vim-eunuch": {
+      "rev": "929490937745cd96130d3e7948f762f0aa403314",
+      "src": "https://github.com/tpope/vim-eunuch"
+    },
+    "vim-fireplace": {
+      "rev": "5e66509599de92550762cf2681338fc4cd1e71cf",
+      "src": "https://github.com/tpope/vim-fireplace"
+    },
+    "vim-fugitive": {
+      "rev": "3b753cf8c6a4dcde6edee8827d464ba9b8c4a6f0",
+      "src": "https://github.com/tpope/vim-fugitive"
+    },
+    "vim-gitgutter": {
+      "rev": "90b75207bd9b55d8ac4af15f72b4e935462014d0",
+      "src": "https://github.com/airblade/vim-gitgutter"
+    },
+    "vim-gtfo": {
+      "rev": "21a5e0292dabccba7363a6e508029d078a74504b",
+      "src": "https://github.com/justinmk/vim-gtfo"
+    },
+    "vim-parinfer": {
+      "rev": "a5490e430452a749a3ad665ebae54392d9657414",
+      "src": "https://github.com/bhurlow/vim-parinfer"
+    },
+    "vim-repeat": {
+      "rev": "65846025c15494983dafe5e3b46c8f88ab2e9635",
+      "src": "https://github.com/tpope/vim-repeat"
+    },
+    "vim-smoothie": {
+      "rev": "df1e324e9f3395c630c1c523d0555a01d2eb1b7e",
+      "src": "https://github.com/psliwka/vim-smoothie"
+    },
+    "vim-strip-trailing-whitespace": {
+      "rev": "4da5f5ab7cedf43345f9b540580babb48322a7ed",
+      "src": "https://github.com/axelf4/vim-strip-trailing-whitespace"
+    },
+    "vim-surround": {
+      "rev": "3d188ed2113431cf8dac77be61b842acb64433d9",
+      "src": "https://github.com/tpope/vim-surround"
+    },
+    "vim-textobj-quotes": {
+      "rev": "cca9686acf7b21d930ced1801120ecf23fb2f995",
+      "src": "https://github.com/beloglazov/vim-textobj-quotes"
+    },
+    "vim-textobj-user": {
+      "rev": "41a675ddbeefd6a93664a4dc52f302fe3086a933",
+      "src": "https://github.com/kana/vim-textobj-user"
+    }
+  }
+}
