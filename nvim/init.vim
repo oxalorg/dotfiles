@@ -4,12 +4,8 @@ let mapleader="\<SPACE>"
 set clipboard=unnamedplus
 set shell=/bin/bash
 
-let s:uname = system("uname")
-if s:uname =~ "Linux"
-  let g:python3_host_prog = expand('~/.virtualenvs/neovim/bin/python3')
-elseif s:uname =~ "Darwin"
-  let g:python3_host_prog = '/Users/ox/.virtualenvs/neovim/bin/python3'
-endif
+" No plugin needs the python3 provider anymore.
+let g:loaded_python3_provider = 0
 
 nnoremap <silent> <BS> :<C-u>exe v:count ? v:count . 'b' : 'b' . (bufloaded(0) ? '#' : 'n')<CR>
 nnoremap <silent> <leader>nve :tabedit $MYVIMRC<CR>
@@ -17,15 +13,16 @@ nnoremap <silent> <leader>nvr :so $MYVIMRC<CR>
 noremap : ;
 noremap ; :
 inoremap qp <Esc>
-noremap qp <Esc>
 
-cabbrev help tab help
-cabbrev h tab help
-cnoreabbrev w!! w !sudo tee > /dev/null %|  " write file with sudo
+" Only expand when it is the whole command line, so `h` inside :s/.../ is left alone.
+cnoreabbrev <expr> help getcmdtype() ==# ':' && getcmdline() ==# 'help' ? 'tab help' : 'help'
+cnoreabbrev <expr> h getcmdtype() ==# ':' && getcmdline() ==# 'h' ? 'tab help' : 'h'
+" write file with sudo (vim-eunuch; `w !sudo tee` can't prompt for a password in nvim)
+cnoreabbrev w!! SudoWrite
 
-xnoremap <leader>c <esc>:'<,'>:w !cat\|pbcopy<CR>
-xnoremap <leader>gs <esc>:'<,'>:w !cat\|oxsnip<CR>
-command! -nargs=0 -range=% OxSnip <line1>,<line2>:w !oxsnip
+" oxsnip is a zsh function, so it isn't reachable with shell=/bin/bash.
+" xnoremap <leader>gs <esc>:'<,'>:w !cat\|oxsnip<CR>
+" command! -nargs=0 -range=% OxSnip <line1>,<line2>:w !oxsnip
 vnoremap J :m '>+1<CR>gv=gv
 vnoremap K :m '<-2<CR>gv=gv
 " vnoremap <C-h> "hy:%s/<C-r>h//gc<left><left><left>"
@@ -46,57 +43,40 @@ vnoremap <c-x>s g<c-x>
 
 " nnoremap yA "Ayy
 " vnoremap yA '<,'>"Ayy
-nnoremap Y y$
 
 nnoremap <C-J> <C-W><C-J>
 nnoremap <C-K> <C-W><C-K>
 nnoremap <C-L> <C-W><C-L>
 nnoremap <C-H> <C-W><C-H>
 
-set hidden
-set encoding=utf-8 ignorecase smartcase ruler number relativenumber
-filetype plugin indent on
+set ignorecase smartcase number relativenumber
 set updatetime=200
 set nofixendofline
-set expandtab smarttab tabstop=4 softtabstop=4 shiftwidth=4
+set expandtab tabstop=4 softtabstop=4 shiftwidth=4
 set undofile undodir=~/.vim/undo
-set conceallevel=0
 
 set foldmethod=indent foldlevel=99
 
 set completeopt=menuone,noselect,noinsert
 set shortmess+=c
-inoremap <c-shift-c> <ESC>
 
-function! GitBranch()
-  return system("git rev-parse --abbrev-ref HEAD 2>/dev/null | tr -d '\n'")
-endfunction
-
-function! StatuslineGit()
-  let l:branchname = GitBranch()
-  return strlen(l:branchname) > 0?'  '.l:branchname.' ':''
-endfunction
+" Indent guides (replaces indentLine) and trailing whitespace markers.
+set list listchars=leadmultispace:│\ \ \ ,tab:»\ ,trail:·,nbsp:+
 
 set textwidth=120
-au BufNewFile,BufRead *.py
-    \ set tabstop=4
-    \ softtabstop=4
-    \ shiftwidth=4
-    \ textwidth=150
-    \ expandtab
-    \ autoindent
-    \ fileformat=unix
-    \ foldmethod=indent
+augroup filetype_settings
+  autocmd!
+  autocmd FileType python setlocal textwidth=150 fileformat=unix
 
-au BufRead, BufNewFile *.py,*.pyw,*.c,*.h match BadWhitespace /\s\+$/
-
-autocmd FileType html,css,htmldjango,javascript,clojure,clojurescript,scss,javascriptreact,json setlocal shiftwidth=2 softtabstop=2 tabstop=2 expandtab
+  autocmd FileType html,css,htmldjango,javascript,clojure,clojurescript,scss,javascriptreact,json
+      \ setlocal shiftwidth=2 softtabstop=2 tabstop=2 expandtab
+      \ listchars=leadmultispace:│\ ,tab:»\ ,trail:·,nbsp:+
+augroup END
 
 " Insert mode completion
 imap <c-x><c-k> <plug>(fzf-complete-word)
 imap <c-x><c-f> <plug>(fzf-complete-path)
 imap <c-x><c-j> <plug>(fzf-complete-file-ag)
-imap <c-x><c-l> <plug>(fzf-complete-line)
 
 inoremap <expr> <c-x><c-l> fzf#vim#complete(fzf#wrap({
   \ 'prefix': '^.*$',
@@ -122,81 +102,18 @@ nnoremap <leader>f :Rg!<cr>
 nnoremap <leader>a :Ag<cr>
 nnoremap <leader>bd :bwipeout<cr>
 nnoremap <tab> :Buffers!<cr>
-nnoremap <leader>tt :Tags!<cr>
-nnoremap <leader>tb :TagbarOpenAutoClose<cr>
 nnoremap <leader>p p<cr>
 
 set grepprg=rg\ --vimgrep\ --smart-case
 
-" Bind F5 to save file if modified and execute python script in a buffer.
-nnoremap <silent> <F5> :call SaveAndExecutePython()<CR>
-vnoremap <silent> <F5> :<C-u>call SaveAndExecutePython()<CR>
-
-function! SaveAndExecutePython()
-    " SOURCE [reusable window]: https://github.com/fatih/vim-go/blob/master/autoload/go/ui.vim
-
-    " save and reload current file
-    silent execute "update | edit"
-
-    " get file path of current file
-    let s:current_buffer_file_path = expand("%")
-
-    let s:output_buffer_name = "Python"
-    let s:output_buffer_filetype = "output"
-
-    " save source buffer
-    let s:source_buf_nr = bufnr('%')
-
-    " reuse existing buffer window if it exists otherwise create a new one
-    if !exists("s:buf_nr") || !bufexists(s:buf_nr)
-        silent execute 'botright vertical new ' . s:output_buffer_name
-        let s:buf_nr = bufnr('%')
-    elseif bufwinnr(s:buf_nr) == -1
-        silent execute 'botright new'
-        silent execute s:buf_nr . 'buffer'
-    elseif bufwinnr(s:buf_nr) != bufwinnr('%')
-        silent execute bufwinnr(s:buf_nr) . 'wincmd w'
-    endif
-
-    silent execute "setlocal filetype=" . s:output_buffer_filetype
-    setlocal bufhidden=delete
-    setlocal buftype=nofile
-    setlocal noswapfile
-    setlocal nobuflisted
-    setlocal winfixheight
-    setlocal cursorline " make it easy to distinguish
-    setlocal nonumber
-    setlocal norelativenumber
-    setlocal showbreak=""
-
-    " clear the buffer
-    setlocal noreadonly
-    setlocal modifiable
-    %delete _
-
-    " add the console output
-    silent execute ".!python " . shellescape(s:current_buffer_file_path, 1)
-
-    " resize window to content length Note: This is annoying because if you
-    " print a lot of lines then your code buffer is forced to a height of one
-    " line every time you run this function.  However without this line the
-    " buffer starts off as a default size and if you resize the buffer then it
-    " keeps that custom size after repeated runs of this function.  But if you
-    " close the output buffer then it returns to using the default size when
-    " its recreated
-    "execute 'resize' . line('$')
-
-    " make the buffer non modifiable
-    setlocal readonly
-    setlocal nomodifiable
-    silent execute bufwinnr(s:source_buf_nr) . 'wincmd w'
-endfunction
+" Save and run the current python file in a terminal split.
+nnoremap <silent> <F5> :update<bar>execute 'botright vsplit<bar>terminal python3 ' . shellescape(expand('%'))<CR>
 
 function! TodoComplete()
-    let l:line = fnameescape(getline('.'))
-    let l:now = fnameescape(strftime("%F%T"))
+    let l:line = shellescape(getline('.'))
+    let l:now = shellescape(strftime("%F%T"))
     let l:append_cmd = printf("echo %s %s >> /projects/todo/completed.txt", l:now, l:line)
-    let l:output = system(append_cmd)
+    let l:output = system(l:append_cmd)
     execute ".d_"
     echom l:output
 endfunction
@@ -221,14 +138,14 @@ endfunction
 
 augroup Todo
     autocmd! Todo
-    autocmd FileType text nnoremap <leader>cc :call TodoComplete()<CR>
-    autocmd FileType text nnoremap <leader>cw :call TodoMove('Week')<CR>
-    autocmd FileType text nnoremap <leader>cm :call TodoMove('Month')<CR>
-    autocmd FileType text nnoremap <leader>cy :call TodoMove('Year')<CR>
-    autocmd FileType text nnoremap <leader>cb :call TodoMove('Backlog')<CR>
-    autocmd FileType text nnoremap <leader>ca :call TodoMove('Archived')<CR>
-    autocmd FileType text nnoremap <leader>c} :call TodoMoveNext()<CR>
-    autocmd FileType text nnoremap <leader>c{ :call TodoMovePrev()<CR>
+    autocmd FileType text nnoremap <buffer> <leader>cc :call TodoComplete()<CR>
+    autocmd FileType text nnoremap <buffer> <leader>cw :call TodoMove('Week')<CR>
+    autocmd FileType text nnoremap <buffer> <leader>cm :call TodoMove('Month')<CR>
+    autocmd FileType text nnoremap <buffer> <leader>cy :call TodoMove('Year')<CR>
+    autocmd FileType text nnoremap <buffer> <leader>cb :call TodoMove('Backlog')<CR>
+    autocmd FileType text nnoremap <buffer> <leader>ca :call TodoMove('Archived')<CR>
+    autocmd FileType text nnoremap <buffer> <leader>c} :call TodoMoveNext()<CR>
+    autocmd FileType text nnoremap <buffer> <leader>c{ :call TodoMovePrev()<CR>
 augroup END
 
 " Save current view settings on a per-window, per-buffer basis.
@@ -253,10 +170,11 @@ function! AutoRestoreWinView()
 endfunction
 
 " When switching buffers, preserve window view.
-if v:version >= 700
+augroup preserve_win_view
+    autocmd!
     autocmd BufLeave * call AutoSaveWinView()
     autocmd BufEnter * call AutoRestoreWinView()
-endif
+augroup END
 
 function! s:editHtmlClass()
     try
@@ -271,29 +189,14 @@ endfunction
 command! EditHtmlClass call s:editHtmlClass()
 nnoremap <leader>cc :EditHtmlClass<CR>
 
-nnoremap <leader>ii :PyImportAll<CR>
-nnoremap <leader>il :PyImportLocal<CR>
-nnoremap <leader>iv :PyImportVenv<CR>
-
-nnoremap <leader>tv :PyTagsVenv<CR>
-nnoremap <leader>tg :PyTagsGenerate<CR>
+" vim-python-magic
+" nnoremap <leader>ii :PyImportAll<CR>
+" nnoremap <leader>il :PyImportLocal<CR>
+" nnoremap <leader>iv :PyImportVenv<CR>
+" nnoremap <leader>tv :PyTagsVenv<CR>
+" nnoremap <leader>tg :PyTagsGenerate<CR>
 
 command! RupeeSymbol execute "normal! i" . "₹" . "\<esc>"
-
-command! -range MacroDjChoices let @z = '^i(qpf=akbkb,qpf"lgUlA),qpj' | execute "'<,'>normal @z"
-command! -range MacroDjChoices2 let @z = '^gUwyiwea = ""qphphguiwj' | execute "'<,'>normal @z"
-
-function! RecMacroExe(cmds)
-    let a = @a
-    let @a = a:cmds . "@a"
-    try
-        normal @a
-    finally
-        let @a = a
-    endtry
-endfunction
-
-nmap <f6> :call RecMacroExe("macrohere")<cr>
 
 "nnoremap <leader>/ :BLines<cr>
 
@@ -308,51 +211,39 @@ if empty(glob('~/.local/share/nvim/site/autoload/plug.vim'))
 endif
 
 call plug#begin('~/.local/share/nvim/plugged')
-Plug '~/projects/vim-python-magic'
+" Plug '~/projects/vim-python-magic'
 let g:genox_root_dir = '~/projects/oxal.org'
 let g:genox_blog_dir = '~/projects/oxal.org/src/blog'
-Plug '/projects/vim-genox'
-Plug 'sheerun/vim-polyglot'
+if isdirectory(expand('~/Dropbox/Projects/vim-genox'))
+  Plug '~/Dropbox/Projects/vim-genox'
+endif
 Plug 'psliwka/vim-smoothie' " smoother CTRL+D/CTRL+U
 Plug 'kana/vim-textobj-user'
 Plug 'beloglazov/vim-textobj-quotes'
 Plug 'axelf4/vim-strip-trailing-whitespace'
 Plug 'tpope/vim-eunuch'
-Plug 'tpope/vim-unimpaired'
 Plug 'tpope/vim-repeat'
 Plug 'tpope/vim-surround'
-Plug 'tpope/vim-commentary' " gcc to comment
 Plug 'tpope/vim-fugitive'
-nnoremap <leader>gg :Gstatus<CR>
+nnoremap <leader>gg :Git<CR>
 Plug 'airblade/vim-gitgutter'
-Plug 'ludovicchabant/vim-gutentags'
-Plug 'majutsushi/tagbar'
 Plug 'justinmk/vim-gtfo'
 " Plug 'danilo-augusto/vim-afterglow'
 Plug 'tomasiser/vim-code-dark'
-Plug 'junegunn/fzf', { 'dir': '~/.fzf', 'do': './install --all' }
+" Vim half of fzf; the fzf binary itself comes from Homebrew.
+Plug 'junegunn/fzf'
 Plug 'junegunn/fzf.vim'
 Plug 'junegunn/limelight.vim'
 Plug 'junegunn/goyo.vim'
-autocmd! User GoyoEnter Limelight
-autocmd! User GoyoLeave Limelight!
-Plug 'rbgrouleff/bclose.vim'
-Plug 'francoiscabrol/ranger.vim' | let g:ranger_map_keys = 0 | nnoremap - :Ranger<CR>
-Plug 'Yggdroot/indentLine'
-let g:indentLine_fileTypeExclude = ['markdown', 'json']
+augroup goyo_limelight
+  autocmd!
+  autocmd User GoyoEnter Limelight
+  autocmd User GoyoLeave Limelight!
+augroup END
 Plug 'mattn/emmet-vim'
 let g:user_emmet_settings = {
     \ 'javascriptreact': {'extends': 'html', 'filters': 'html'}
 \ }
-
-Plug 'SirVer/ultisnips'
-let g:UltiSnipsExpandTrigger="<C-s-0>"
-let g:UltiSnipsJumpForwardTrigger="<c-b>"
-let g:UltiSnipsJumpBackwardTrigger="<c-z>"
-let g:UltiSnipsEditSplit="vertical"
-let g:UltiSnipsSnippetDirectories = ['~/.config/nvim/UltiSnips', 'UltiSnips']
-
-Plug 'honza/vim-snippets'
 
 Plug 'easymotion/vim-easymotion'
 let g:EasyMotion_smartcase = 1
@@ -367,44 +258,21 @@ vmap <leader>w <Plug>(easymotion-bd-w)
 nmap <leader>j <Plug>(easymotion-j)
 nmap <leader>k <Plug>(easymotion-k)
 
-Plug 'dense-analysis/ale'
-let g:ale_set_highlights = 0
-let g:ale_echo_msg_format = '%linter%: %s'
-let g:ale_linters = {
-      \   'python': ['flake8',],
-      \   'javascript': ['eslint'],
-      \   'html': ['eslint'],
-      \   'go': ['go build', 'gometalinter'],
-      \   'clojure': ['clj-kondo'],
-      \}
-let g:ale_python_black_executable = '~/.virtualenvs/neovim/bin/black'
-let g:ale_javascript_prettier_use_global = 1
-let g:ale_fixers = {
-      \   '*': ['remove_trailing_lines', 'trim_whitespace'],
-      \   'python': ['isort', 'black'],
-      \   'javascriptreact': ['prettier',],
-      \   'htmldjango': ['html-beautify'],
-      \   'go': ['goimports'],
-      \   'javascript': ['prettier',],
-      \   'html': ['html-beautify'],
-      \}
-let g:ale_fix_on_save = 1
-
 Plug 'luochen1990/rainbow'
 let g:rainbow_active = 1 "set to 0 if you want to enable it later via :RainbowToggle
 Plug 'tpope/vim-fireplace'
 Plug 'bhurlow/vim-parinfer'
 "Plug 'venantius/vim-cljfmt'
-Plug 'clojure-vim/async-clj-omni'
 
 "Plug 'guns/vim-sexp'
 "Plug 'tpope/vim-sexp-mappings-for-regular-people'
-Plug 'neoclide/coc.nvim', {'branch': 'release' }
-let g:coc_global_extensions = ['coc-css', 'coc-json', 'coc-python', 'coc-tsserver', 'coc-yank', 'coc-emmet', 'coc-ultisnips', 'coc-tailwindcss', 'coc-conjure']
+Plug 'neovim/nvim-lspconfig'
+Plug 'stevearc/conform.nvim'
 call plug#end()
 
-colorscheme codedark
-set termguicolors t_Co=256
+" silent! so a fresh machine without plugins installed (:PlugInstall) still starts cleanly
+silent! colorscheme codedark
+set termguicolors
 hi Visual guibg=#345456
 hi Normal guibg=#000000
 hi SignColumn guibg=#000000
@@ -421,127 +289,83 @@ hi GitGutterDelete guifg=#ff2222 guibg=#000000 ctermfg=1 ctermbg=234
 
 set fillchars=diff:\ ,fold:\ ,
 set diffopt+=vertical,iwhite
-if &diff
-  set diffopt+=iwhite
-endif
 
 
-" COC
-if has("patch-8.1.1564")
-  " Recently vim can merge signcolumn and number column into one
-  set signcolumn=number
-else
-  set signcolumn=yes
-endif
+" LSP (built-in client; per-server defaults come from nvim-lspconfig)
+set signcolumn=number
 
-" Use tab for trigger completion with characters ahead and navigate.
-" NOTE: Use command ':verbose imap <tab>' to make sure tab is not mapped by
-" other plugin before putting this into your config.
-inoremap <silent><expr> <TAB>
-      \ pumvisible() ? "\<C-n>" :
-      \ <SID>check_back_space() ? "\<TAB>" :
-      \ coc#refresh()
-inoremap <expr><S-TAB> pumvisible() ? "\<C-p>" : "\<C-h>"
+" Navigate and confirm the completion menu.
+inoremap <expr> <Tab> pumvisible() ? "\<C-n>" : "\<Tab>"
+inoremap <expr> <S-Tab> pumvisible() ? "\<C-p>" : "\<C-h>"
+inoremap <expr> <CR> complete_info(['selected']).selected != -1 ? "\<C-y>" : "\<C-g>u\<CR>"
 
-function! s:check_back_space() abort
-  let col = col('.') - 1
-  return !col || getline('.')[col - 1]  =~# '\s'
-endfunction
+" Built-in maps: K hover, grn rename, gra code action, grr references,
+" gri implementation, gO symbols, [d ]d diagnostics, <C-s> signature help (insert).
+lua << EOF
+vim.lsp.config('html', { filetypes = { 'html', 'htmldjango' } })
+vim.lsp.enable({
+  'pyright', 'ruff', 'tsc', 'eslint', 'html', 'cssls', 'jsonls', 'tailwindcss',
+  'clojure_lsp', 'gopls', 'golangci_lint_ls',
+})
 
-" Use <c-space> to trigger completion.
-if has('nvim')
-  inoremap <silent><expr> <c-space> coc#refresh()
-else
-  inoremap <silent><expr> <c-@> coc#refresh()
-endif
+-- Format on save. Filetypes not listed here are never reformatted.
+local ok, conform = pcall(require, 'conform')
+if ok then
+  conform.setup({
+    formatters_by_ft = {
+      python = { 'ruff_organize_imports', 'ruff_format' },
+      go = { 'goimports' },
+      javascript = { 'prettier' },
+      javascriptreact = { 'prettier' },
+      typescript = { 'prettier' },
+      typescriptreact = { 'prettier' },
+      -- The html server formats with js-beautify and understands django tags.
+      html = { lsp_format = 'prefer' },
+      htmldjango = { lsp_format = 'prefer' },
+    },
+    format_on_save = { timeout_ms = 1000 },
+  })
+end
 
-" Use <cr> to confirm completion, `<C-g>u` means break undo chain at current
-" position. Coc only does snippet and additional edit on confirm.
-" <cr> could be remapped by other vim plugin, try `:verbose imap <CR>`.
-if exists('*complete_info')
-  inoremap <expr> <cr> complete_info()["selected"] != "-1" ? "\<C-y>" : "\<C-g>u\<CR>"
-else
-  inoremap <expr> <cr> pumvisible() ? "\<C-y>" : "\<C-g>u\<CR>"
-endif
+vim.api.nvim_create_autocmd('LspAttach', {
+  group = vim.api.nvim_create_augroup('lsp_attach', { clear = true }),
+  callback = function(args)
+    local client = assert(vim.lsp.get_client_by_id(args.data.client_id))
+    local bufnr = args.buf
+    local map = function(lhs, rhs)
+      vim.keymap.set('n', lhs, rhs, { buffer = bufnr })
+    end
+    map('gd', vim.lsp.buf.definition)
+    map('gy', vim.lsp.buf.type_definition)
+    map('<leader>rn', vim.lsp.buf.rename)
+    map('<leader>ac', vim.lsp.buf.code_action)
 
-" Use `[g` and `]g` to navigate diagnostics
-" Use `:CocDiagnostics` to get all diagnostics of current buffer in location list.
-nmap <silent> [g <Plug>(coc-diagnostic-prev)
-nmap <silent> ]g <Plug>(coc-diagnostic-next)
+    -- Leave hover to pyright; ruff's hover only documents noqa codes.
+    if client.name == 'ruff' then
+      client.server_capabilities.hoverProvider = false
+    end
 
-" GoTo code navigation.
-nmap <silent> gd <Plug>(coc-definition)
-nmap <silent> gy <Plug>(coc-type-definition)
-nmap <silent> gi <Plug>(coc-implementation)
-nmap <silent> gr <Plug>(coc-references)
+    if client:supports_method('textDocument/completion') then
+      vim.lsp.completion.enable(true, client.id, bufnr, { autotrigger = true })
+    end
 
-" Use K to show documentation in preview window.
-nnoremap <silent> K :call <SID>show_documentation()<CR>
+    -- Highlight the symbol and its references when holding the cursor.
+    if client:supports_method('textDocument/documentHighlight') then
+      local group = vim.api.nvim_create_augroup('lsp_highlight_' .. bufnr, { clear = true })
+      vim.api.nvim_create_autocmd('CursorHold', { group = group, buffer = bufnr, callback = vim.lsp.buf.document_highlight })
+      vim.api.nvim_create_autocmd('CursorMoved', { group = group, buffer = bufnr, callback = vim.lsp.buf.clear_references })
+    end
+  end,
+})
 
-function! s:show_documentation()
-  if (index(['vim','help'], &filetype) >= 0)
-    execute 'h '.expand('<cword>')
-  else
-    call CocAction('doHover')
-  endif
-endfunction
+vim.api.nvim_create_autocmd('TextYankPost', {
+  group = vim.api.nvim_create_augroup('yank_highlight', { clear = true }),
+  callback = function() vim.hl.on_yank() end,
+})
+EOF
 
-" Highlight the symbol and its references when holding the cursor.
-autocmd CursorHold * silent call CocActionAsync('highlight')
+" Format the current buffer (conform, falling back to the language server).
+command! -nargs=0 Format lua require('conform').format({ lsp_format = 'fallback' })
 
-" Symbol renaming.
-nmap <leader>rn <Plug>(coc-rename)
-
-" Formatting selected code.
-xmap <leader>gf  <Plug>(coc-format-selected)
-nmap <leader>gf  <Plug>(coc-format-selected)
-
-augroup mygroup
-  autocmd!
-  " Setup formatexpr specified filetype(s).
-  autocmd FileType typescript,json setl formatexpr=CocAction('formatSelected')
-  " Update signature help on jump placeholder.
-  autocmd User CocJumpPlaceholder call CocActionAsync('showSignatureHelp')
-augroup end
-
-" Applying codeAction to the selected region.
-" Example: `<leader>aap` for current paragraph
-xmap <leader>a  <Plug>(coc-codeaction-selected)
-nmap <leader>a  <Plug>(coc-codeaction-selected)
-
-" Remap keys for applying codeAction to the current buffer.
-nmap <leader>ac  <Plug>(coc-codeaction)
-" Apply AutoFix to problem on the current line.
-nmap <leader>qf  <Plug>(coc-fix-current)
-
-" Map function and class text objects
-" NOTE: Requires 'textDocument.documentSymbol' support from the language server.
-xmap if <Plug>(coc-funcobj-i)
-omap if <Plug>(coc-funcobj-i)
-xmap af <Plug>(coc-funcobj-a)
-omap af <Plug>(coc-funcobj-a)
-xmap ic <Plug>(coc-classobj-i)
-omap ic <Plug>(coc-classobj-i)
-xmap ac <Plug>(coc-classobj-a)
-omap ac <Plug>(coc-classobj-a)
-
-" Use CTRL-S for selections ranges.
-" Requires 'textDocument/selectionRange' support of LS, ex: coc-tsserver
-nmap <silent> <C-s> <Plug>(coc-range-select)
-xmap <silent> <C-s> <Plug>(coc-range-select)
-
-" Add `:Format` command to format current buffer.
-command! -nargs=0 Format :call CocAction('format')
-
-" Add `:Fold` command to fold current buffer.
-command! -nargs=? Fold :call     CocAction('fold', <f-args>)
-
-" Add `:OR` command for organize imports of the current buffer.
-command! -nargs=0 OR   :call     CocAction('runCommand', 'editor.action.organizeImport')
-
-" Add (Neo)Vim's native statusline support.
-" NOTE: Please see `:h coc-status` for integrations with external plugins that
-" provide custom statusline: lightline.vim, vim-airline.
-set statusline^=%{coc#status()}%{get(b:,'coc_current_function','')}
-
-set conceallevel=0
+" Organize imports of the current buffer.
+command! -nargs=0 OR lua vim.lsp.buf.code_action({ context = { only = { 'source.organizeImports' } }, apply = true })
